@@ -1,0 +1,3 @@
+patch:
+  # Preserve the upstream language tags for learning while hiding them in the panel.
+  "style/candidate_format": "[label]. [candidate]"

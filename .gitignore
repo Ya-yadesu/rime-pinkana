@@ -82,3 +82,9 @@ remove_tones.py
 # OS
 .DS_Store
 Thumbs.db
+
+# PinKana local builds and reference checkouts
+.work/
+Rime_Config/
+squirrel/
+__pycache__/

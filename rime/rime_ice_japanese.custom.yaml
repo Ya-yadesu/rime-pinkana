@@ -1,0 +1,5 @@
+patch:
+  "schema/name": PinKana
+  "space_commit_raw/select_first": true
+  "menu/page_size": 6
+  "engine/filters/@before last": lua_filter@*pinkana_rank

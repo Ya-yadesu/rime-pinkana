@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Exercise the actual shipped engine with a fresh learning profile for each run."""
+import math
+import os
+from pathlib import Path
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / ".work"
+APP = Path(os.environ.get("SQUIRREL_APP", WORK / "Squirrel.app")) / "Contents"
+
+def check(native):
+    with tempfile.TemporaryDirectory(prefix="pinkana-check-") as tmp:
+        user = Path(tmp) / "Rime"
+        subprocess.run([sys.executable, ROOT / "scripts/prepare.py", user], check=True,
+                       stdout=subprocess.DEVNULL)
+        (user / "build").symlink_to(WORK / "Rime/build")
+        bridge = None
+        try:
+            if native:
+                bridge = subprocess.Popen([sys.executable, ROOT / "scripts/mozc_bridge.py", user],
+                                          stderr=subprocess.DEVNULL)
+                deadline = time.monotonic() + 5
+                while not (user / "mozc_v2_mailbox/bridge.ready").exists():
+                    if bridge.poll() is not None or time.monotonic() > deadline:
+                        raise RuntimeError("Mozc failed to start")
+                    time.sleep(.02)
+            cases = [
+                ("nihao", "你好"), ("Space", "=你好"), ("soudayo", "そうだよ"),
+                ("Space", "=そうだよ"), ("nihao", "你好"), ("Space", "=你好"),
+                ("yasashii", "優しい|やさしい"), ("2", "=やさしい"),
+                ("haha", "哈哈|母,はは"), ("Clear", ""), ("chanpin", "产品"), ("Clear", ""),
+                ("soudayo", "そうだよ"), ("BackSpace", "@souday"), ("o", "そうだよ"),
+                ("Clear", ""), ("sh", "@sh"), ("i", "@shi"), ("Clear", ""),
+                ("honninno", "本人の"), ("Clear", ""), ("koredayo", "これだよ"), ("Clear", ""),
+                ("niqueding", "你确定"), ("Clear", ""), ("xianzaishuru", "现在输入"),
+                ("Clear", ""), ("wozhengzaixiepingyu", "我正在写评语"), ("Clear", ""),
+            ]
+            if native:
+                cases += [
+                    ("honwoyondeimasu", "本を読んでいます"), ("Clear", ""),
+                    ("kyouhaamegafutteimasu", "今日は雨が降っています"), ("Clear", ""),
+                    ("yamadasanhakaerimashita", "山田さんは帰りました|山田さんは返りました"),
+                    ("Space", "=山田さんは帰りました"),
+                    ("nihao", "你好"), ("Space", "=你好"),
+                    ("tanakasanhakinoukyoutoniitta", "|田中さんは昨日京都に行った"),
+                    ("Pick=田中さんは昨日京都に行った", "=田中さんは昨日京都に行った"),
+                ]
+            result = subprocess.run([
+                WORK / "pinkana-probe", APP / "SharedSupport", user,
+                APP / "Frameworks/rime-plugins/librime-lua.dylib",
+                *(step for step, _ in cases),
+            ], text=True, capture_output=True, check=True, timeout=90,
+                env={**os.environ, "PINKANA_TIMING": "1"})
+            rows = result.stdout.splitlines()
+            if len(rows) != len(cases):
+                raise AssertionError(result.stdout)
+            for (step, expected), line in zip(cases, rows):
+                key, raw, committed, *words = line.split("\t")
+                assert step == key, line
+                if expected.startswith("="):
+                    assert committed == expected[1:] and not raw, line
+                elif expected.startswith("@"):
+                    assert raw == expected[1:], line
+                elif expected:
+                    first, _, others = expected.partition("|")
+                    assert raw and words and (not first or words[0] == first), line
+                    assert all(word in words for word in others.split(",") if word), line
+                else:
+                    assert not raw and not committed, line
+            assert not (user / "common_phrase_debug.log").exists()
+            assert "\nE20" not in result.stderr, result.stderr
+            samples = sorted(float(line.split()[1]) for line in result.stderr.splitlines()
+                             if line.startswith("key_ms "))
+            print(f"{'Mozc' if native else 'Base'}: {len(cases)} steps, {len(samples)} keys, "
+                  f"p50 {statistics.median(samples):.1f} ms, "
+                  f"p95 {samples[math.ceil(.95 * len(samples))-1]:.1f} ms, max {max(samples):.1f} ms", flush=True)
+        finally:
+            if bridge is not None:
+                bridge.terminate()
+                bridge.wait(timeout=5)
+
+if __name__ == "__main__":
+    check(False)
+    if "--base-only" not in sys.argv:
+        check(True)
