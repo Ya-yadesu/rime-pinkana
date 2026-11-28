@@ -25,6 +25,11 @@ return function(key, env)
       end
     end
     -- Let Rime's punctuator apply the scheme's Chinese punctuation mappings.
+    if name == "grave" and not context:get_option("ascii_punct") then
+      -- Inside preedit the speller would consume grave as a lookup delimiter.
+      if context:is_composing() then context:commit() end
+      return 2
+    end
     if direct_punctuation[key.keycode] and not context:get_option("ascii_punct") then
       return 2
     end

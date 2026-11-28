@@ -569,6 +569,7 @@ local function lexical_sentence_candidate(input)
 end
 
 M.is_complete_pinyin = is_complete_pinyin
+M.exact_japanese_entries = exact_japanese_entries
 -- Source-dictionary evidence only, not a cloud guess or prefix completion.
 function M.chinese_exact_words(code,translator,segment)
   local result={}

@@ -27,6 +27,22 @@ static void replay(RimeApi *api, RimeSessionId session, const char *step, int in
       exit(1);
     }
     api->free_context(&frame);
+  } else if (strncmp(step, "PickAny=", 8) == 0) {
+    RimeCandidateListIterator it = {0};
+    int index = -1;
+    if (api->candidate_list_begin(session, &it)) {
+      while (api->candidate_list_next(&it) && it.index < 192) {
+        if (strcmp(it.candidate.text, step + 8) == 0) {
+          index = it.index;
+          break;
+        }
+      }
+      api->candidate_list_end(&it);
+    }
+    if (index < 0 || !api->select_candidate(session, index)) {
+      fprintf(stderr, "Cannot select candidate: %s\n", step + 8);
+      exit(1);
+    }
   } else if (strncmp(step, "Pick=", 5) == 0) {
     RIME_STRUCT(RimeContext, page);
     int selection = -1;

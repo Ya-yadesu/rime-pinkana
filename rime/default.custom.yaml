@@ -1,3 +1,4 @@
 patch:
+  "switcher/fold_options": false
   schema_list:
     - schema: rime_ice_japanese

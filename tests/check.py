@@ -17,7 +17,7 @@ def punctuation_cases():
     # US keyboard punctuation in PinKana's default Chinese half-shape mode.
     # A bare expected word denotes the first item in a symbol menu.
     keys = [
-        ("grave", "=`"), ("asciitilde", "~"), ("exclam", "=！"), ("at", "=@"),
+        ("grave", "=·"), ("asciitilde", "~"), ("exclam", "=！"), ("at", "=@"),
         ("numbersign", "=#"), ("dollar", "￥"), ("percent", "%"), ("asciicircum", "=……"),
         ("ampersand", "=&"), ("asterisk", "*"), ("parenleft", "=（"), ("parenright", "=）"),
         ("minus", "=-"), ("underscore", "=——"), ("equal", "=="), ("plus", "=+"),
@@ -51,6 +51,31 @@ def check(native):
                         raise RuntimeError("Mozc failed to start")
                     time.sleep(.02)
             cases = [
+                ("kyou", "今日|きょう,可由"), ("Space", "=今日"),
+                ("gyou", "業|ぎょう,共有"), ("Clear", ""),
+                ("nn", "ん|牛奶"), ("Space", "=ん"), ("nnnn", "んん"), ("Clear", ""),
+                ("nihonn", "日本|にほん"), ("Space", "=日本"),
+                ("kannji", "|かんじ,漢字"), ("Clear", ""),
+                ("konnichiha", "こんにちは"), ("Clear", ""),
+                ("konnnichiha", "こんにちは"), ("Clear", ""),
+                ("shinnyou", "|しんにょう"), ("Clear", ""),
+                ("honnyaku", "翻訳|ほんやく"), ("Space", "=翻訳"),
+                ("honnyakusha", "翻訳者|ほんやくしゃ"), ("Clear", ""),
+                ("honyaku", "翻訳"), ("Clear", ""),
+                ("konnyaku", "こんにゃく|婚約,こんやく"), ("Clear", ""),
+                ("shinnyaku", "新薬|しんやく"), ("Clear", ""),
+                ("sennenn", "|千円,せんえん"), ("Clear", ""),
+                ("nnai", "|んあい"), ("Pick=んあい", "=んあい"),
+                ("honnyaku", "翻訳"), ("PickAny=ホン", "@honnyaku"),
+                ("Keys={Escape}", "@honn"), ("Clear", ""),
+                ("nanning", "南宁"), ("Clear", ""),
+                ("konnsyuu", "今週|こんしゅう"), ("Space", "=今週"),
+                ("konnsyu", "|こんしゅ,今週"), ("Pick=今週", "=今週"),
+                ("konnsyuu", "今週"), ("PickAny=コン", "|しゅう,週"), ("Pick=しゅう", "=コンしゅう"),
+                ("konnsyu", "@konnsyu"), ("PickAny=コン", "|しゅ"), ("Pick=しゅ", "=コンしゅ"),
+                ("konnsy", "@konnsy"), ("PickAny=コン", "@konnsy"), ("u", "|しゅ"),
+                ("Pick=しゅ", "=コンしゅ"), ("konsyuu", "今週"), ("Clear", ""),
+                ("nn", "ん"), ("BackSpace", "@n"), ("ihao", "你好"), ("Clear", ""),
                 ("nihao", "你好"), ("Space", "=你好"), ("soudayo", "そうだよ"),
                 ("Space", "=そうだよ"), ("nihao", "你好"), ("Space", "=你好"),
                 ("yasashii", "優しい|やさしい"), ("2", "=やさしい"),
@@ -96,9 +121,11 @@ def check(native):
             cases.extend(punctuation_cases())
             cases += [
                 ("nihao", "你好"), ("\\", "=你好、"),
+                ("nihao", "你好"), ("Keys={grave}", "=你好·"),
                 ("'", "=’"), ('"', "=”"),
-                ("Control+period", ""), ("\\", "=\\"), ("?", "=?"), ("Control+period", ""),
-                ("Keys={Shift+space}", ""), ("\\", "=、"), ("Keys={Shift+space}", ""),
+                ("Control+period", ""), ("\\", "=\\"), ("?", "=?"), ("Keys={grave}", "=`"),
+                ("Control+period", ""), ("Keys={Shift+space}", ""), ("\\", "=、"),
+                ("Keys={grave}", "=·"), ("Keys={Shift+space}", ""),
             ]
             result = subprocess.run([
                 WORK / "pinkana-probe", APP / "SharedSupport", user,

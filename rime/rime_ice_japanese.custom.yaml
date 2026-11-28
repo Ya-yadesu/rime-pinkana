@@ -4,5 +4,7 @@ patch:
   "editor/bindings/Return": confirm
   'punctuator/half_shape/\': { commit: '、' }
   'punctuator/full_shape/\': { commit: '、' }
+  'punctuator/half_shape/`': { commit: '·' }
+  'punctuator/full_shape/`': { commit: '·' }
   "menu/page_size": 6
   "engine/filters/@before last": lua_filter@*pinkana_rank
