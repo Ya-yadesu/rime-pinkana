@@ -12,7 +12,9 @@ if [[ ! -x "$contents/MacOS/rime_deployer" ]]; then
 fi
 user="$work/Rime"
 if [[ ! -d "$user" ]]; then python3 scripts/prepare.py "$user"; fi
-# Refresh only PinKana's versioned overlay inside the development profile.
+# Refresh the mixed schema and Mac overlay inside the development profile.
+rsync -a "$root/rime_ice_japanese.schema.yaml" "$user/"
+rsync -a "$root/lua/japanese_input_table.lua" "$user/lua/"
 rsync -a "$root/rime/" "$user/"
 "$contents/MacOS/rime_deployer" --build "$user" "$contents/SharedSupport" "$user/build"
 frameworks="$contents/Frameworks"

@@ -13,6 +13,27 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work"
 APP = Path(os.environ.get("SQUIRREL_APP", WORK / "Squirrel.app")) / "Contents"
 
+def punctuation_cases():
+    # US keyboard punctuation in PinKana's default Chinese half-shape mode.
+    # A bare expected word denotes the first item in a symbol menu.
+    keys = [
+        ("grave", "=`"), ("asciitilde", "~"), ("exclam", "=！"), ("at", "=@"),
+        ("numbersign", "=#"), ("dollar", "￥"), ("percent", "%"), ("asciicircum", "=……"),
+        ("ampersand", "=&"), ("asterisk", "*"), ("parenleft", "=（"), ("parenright", "=）"),
+        ("minus", "=-"), ("underscore", "=——"), ("equal", "=="), ("plus", "=+"),
+        ("bracketleft", "「"), ("braceleft", "『"), ("bracketright", "」"), ("braceright", "』"),
+        ("backslash", "=、"), ("bar", "・"), ("semicolon", "=；"), ("colon", "=："),
+        ("apostrophe", "=‘"), ("quotedbl", "=“"), ("comma", "=，"), ("less", "《"),
+        ("period", "=。"), ("greater", "》"), ("slash", "、"), ("question", "=？"),
+    ]
+    unshifted = {"grave", "minus", "equal", "bracketleft", "bracketright", "backslash",
+                 "semicolon", "apostrophe", "comma", "period", "slash"}
+    for name, expected in keys:
+        sequence = ("{" + name + "}" if name in unshifted else
+                    "{Shift+Shift_L}{Shift+" + name + "}{Release+Shift_L}")
+        yield "Keys=" + sequence, expected
+        yield "Clear", ""
+
 def check(native):
     with tempfile.TemporaryDirectory(prefix="pinkana-check-") as tmp:
         user = Path(tmp) / "Rime"
@@ -50,6 +71,35 @@ def check(native):
                     ("tanakasanhakinoukyoutoniitta", "|田中さんは昨日京都に行った"),
                     ("Pick=田中さんは昨日京都に行った", "=田中さんは昨日京都に行った"),
                 ]
+            cases += [
+                ("yasashii", "@yasashii"), ("Tab", "@yasashii"), ("Space", "=#2"),
+                ("nihao", "@nihao"), ("]", "@nihao"), ("Space", "=#2"),
+                ("nihao", "@nihao"), ("]]]]]]", "@nihao"), ("Highlight=7", "@nihao"),
+                ("[", "@nihao"), ("Highlight=6", "@nihao"), ("Clear", ""),
+                ("nihao", "@nihao"), ("[", "@nihao"), ("Shift+6", "=你好……"),
+                ("Shift+6", "=……"),
+                ("Control+period", ""), ("Shift+6", "=^"), ("Control+period", ""),
+                ("nihonn", "@nihonn"), ("Return", "=nihonn"),
+                ("yasashii", "@yasashii"), ("Tab", "@yasashii"), ("Return", "=#2"),
+                ("hi", "@hi"), ("Tab", "@hi"), ("[", "@hi"), ("Return", "=hi"),
+                ("yasashii", "@yasashii"), ("]", "@yasashii"), ("KP_Enter", "=#2"),
+                ("nihao", "你好"), ("KP_Enter", "=nihao"), ("Return", ""), ("KP_Enter", ""),
+                (";", "=；"), ("nihao", "你好"), (";", "=你好；"),
+                ("nihao", "你好"), ("Keys={Shift+Shift_L}{Shift+underscore}{Release+Shift_L}", "=你好——"),
+                ("AsciiMode=0", ""), ("Keys={Shift+Shift_R}{Shift+asciicircum}{Release+Shift_R}", "=……"),
+                ("AsciiMode=0", ""), ("Control+period", ""), (";", "=;"),
+                ("Keys={Shift+Shift_R}{Shift+underscore}{Release+Shift_R}", "=_"), ("AsciiMode=0", ""),
+                ("Control+period", ""), ("Keys={Shift+Shift_L}{Release+Shift_L}", ""), ("AsciiMode=1", ""),
+                ("Keys={Shift+Shift_R}{Shift+underscore}{Release+Shift_R}", ""), ("AsciiMode=1", ""),
+                ("Keys={Shift+Shift_R}{Release+Shift_R}", ""), ("AsciiMode=0", ""),
+            ]
+            cases.extend(punctuation_cases())
+            cases += [
+                ("nihao", "你好"), ("\\", "=你好、"),
+                ("'", "=’"), ('"', "=”"),
+                ("Control+period", ""), ("\\", "=\\"), ("?", "=?"), ("Control+period", ""),
+                ("Keys={Shift+space}", ""), ("\\", "=、"), ("Keys={Shift+space}", ""),
+            ]
             result = subprocess.run([
                 WORK / "pinkana-probe", APP / "SharedSupport", user,
                 APP / "Frameworks/rime-plugins/librime-lua.dylib",
@@ -62,7 +112,9 @@ def check(native):
             for (step, expected), line in zip(cases, rows):
                 key, raw, committed, *words = line.split("\t")
                 assert step == key, line
-                if expected.startswith("="):
+                if expected.startswith("=#") and expected[2:].isdigit():
+                    assert committed == words_at_start[int(expected[2:]) - 1] and not raw, line
+                elif expected.startswith("="):
                     assert committed == expected[1:] and not raw, line
                 elif expected.startswith("@"):
                     assert raw == expected[1:], line
@@ -72,6 +124,8 @@ def check(native):
                     assert all(word in words for word in others.split(",") if word), line
                 else:
                     assert not raw and not committed, line
+                if step == raw and words:
+                    words_at_start = words
             assert not (user / "common_phrase_debug.log").exists()
             assert "\nE20" not in result.stderr, result.stderr
             samples = sorted(float(line.split()[1]) for line in result.stderr.splitlines()

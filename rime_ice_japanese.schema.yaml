@@ -91,6 +91,7 @@ switches:
 
 engine:
   processors:
+    - ascii_composer  # 在 Lua 消费组合键前区分单击 Shift 和 Shift 组合键
     - lua_processor@*panel_option_defaults
     - lua_processor@*japanese_input_table_processor
     - lua_processor@numeric_phrase_processor  # 纯数字常用语编码；不影响普通候选数字选词
@@ -100,7 +101,6 @@ engine:
     - lua_processor@*chinese_abbreviation_learning_processor  # 完整拼音选词后同步学习首字母简拼
     - lua_processor@*japanese_fuzzy_learning_processor
     - lua_processor@*select_character
-    - ascii_composer
     - recognizer
     - key_binder
     - speller

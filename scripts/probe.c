@@ -7,7 +7,27 @@
 #include <time.h>
 
 static void replay(RimeApi *api, RimeSessionId session, const char *step, int interactive) {
-  if (strncmp(step, "Pick=", 5) == 0) {
+  if (strncmp(step, "Keys=", 5) == 0) {
+    if (!api->simulate_key_sequence(session, step + 5)) {
+      fprintf(stderr, "Invalid key sequence: %s\n", step + 5);
+      exit(1);
+    }
+  } else if (strncmp(step, "AsciiMode=", 10) == 0) {
+    int ascii_mode = api->get_option(session, "ascii_mode");
+    if (!!ascii_mode != atoi(step + 10)) {
+      fprintf(stderr, "%s: ascii_mode is %d\n", step, ascii_mode);
+      exit(1);
+    }
+  } else if (strncmp(step, "Highlight=", 10) == 0) {
+    RIME_STRUCT(RimeContext, frame);
+    if (!api->get_context(session, &frame)) exit(1);
+    int index = frame.menu.page_no * frame.menu.page_size + frame.menu.highlighted_candidate_index;
+    if (!frame.menu.num_candidates || index + 1 != atoi(step + 10)) {
+      fprintf(stderr, "%s: highlighted candidate %d\n", step, index + 1);
+      exit(1);
+    }
+    api->free_context(&frame);
+  } else if (strncmp(step, "Pick=", 5) == 0) {
     RIME_STRUCT(RimeContext, page);
     int selection = -1;
     if (api->get_context(session, &page)) {
@@ -26,6 +46,21 @@ static void replay(RimeApi *api, RimeSessionId session, const char *step, int in
     api->process_key(session, 0xff08, 0);
   } else if (strcmp(step, "Space") == 0) {
     api->process_key(session, ' ', 0);
+  } else if (strcmp(step, "Return") == 0 || strcmp(step, "KP_Enter") == 0) {
+    const char *input = api->get_input(session);
+    int composing = input && *input;
+    int key = strcmp(step, "Return") == 0 ? 0xff0d : 0xff8d;
+    if (api->process_key(session, key, 0) && !composing) {
+      fprintf(stderr, "%s was consumed with no composition\n", step);
+      exit(1);
+    }
+  } else if (strcmp(step, "Tab") == 0) {
+    api->process_key(session, 0xff09, 0);
+  } else if (strcmp(step, "Shift+6") == 0) {
+    /* Squirrel passes the shifted printable character and the Shift mask. */
+    api->process_key(session, '^', 1);
+  } else if (strcmp(step, "Control+period") == 0) {
+    api->process_key(session, '.', 1 << 2);
   } else {
     for (const unsigned char *key = (const unsigned char *)step; *key; ++key) {
       struct timespec begin, end;

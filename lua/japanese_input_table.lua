@@ -587,7 +587,7 @@ function M.fixed_choices(context)
   return choices
 end
 
-function M.processor(key, env)
+function M.processor(key, env, use_schema_punctuation)
   local editing=require('japanese_segment_edit').processor(key,env,function(code,context)
     local selected=context:get_selected_candidate()
     local comment=selected and selected.comment or ''
@@ -715,6 +715,7 @@ function M.processor(key, env)
   -- punctuation path and candidate-number keys separate.
   if keycode >= 33 and keycode <= 126 and
      string.char(keycode):match("%p") and keycode ~= 0x2c and keycode ~= 0x2e then
+    if use_schema_punctuation then return 2 end
     return commit_symbol()
   end
   if not enabled(context) then return 2 end
