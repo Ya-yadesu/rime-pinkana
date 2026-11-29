@@ -34,6 +34,42 @@ def punctuation_cases():
         yield "Keys=" + sequence, expected
         yield "Clear", ""
 
+def romaji_cases():
+    for spelling, expected in [
+        ("tu", "|图,土,つ,ツ"), ("tsu", "つ"),
+        ("tsuki", "月|つき"), ("tuki", "月|つき"),
+        ("matsuri", "|祭り,まつり"), ("maturi", "|祭り,まつり"),
+        ("natsu", "夏|なつ"), ("natu", "夏|なつ"),
+        ("tsutsumu", "包む"), ("tutumu", "包む"), ("tsutumu", "包む"), ("tutsumu", "包む"),
+        ("kixyabetu", "キャベツ|きゃべつ"), ("kilyabetsu", "キャベツ|きゃべつ"),
+        ("texisshu", "ティッシュ"), ("telisshu", "ティッシュ"),
+        ("maltucha", "抹茶"), ("uxisukiq", "ウィスキー"), ("toxudei", "トゥデイ"),
+        ("ltultu", "|っっ,ッッ"), ("nnxtu", "|んっ"), ("honnyakultu", "|ほんやくっ"),
+        ("xi", "洗|ぃ"), ("la", "啦|ぁ"), ("xue", "学"), ("lian", "连"),
+        ("tudi", "土地"), ("tushu", "图书"), ("tuan", "团"),
+    ]:
+        yield spelling, expected
+        yield "Clear", ""
+    for prefix in ("x", "l"):
+        for suffix, kana in [
+            ("a", "ぁァ"), ("i", "ぃィ"), ("u", "ぅゥ"), ("e", "ぇェ"), ("o", "ぉォ"),
+            ("ya", "ゃャ"), ("yu", "ゅュ"), ("yo", "ょョ"), ("wa", "ゎヮ"),
+            ("yi", "ぃィ"), ("ye", "ぇェ"), ("ka", "ゕヵ"), ("ke", "ゖヶ"),
+            ("tu", "っッ"), ("tsu", "っッ"),
+        ]:
+            yield prefix + suffix, "|" + ",".join(kana)
+            yield "Clear", ""
+        for suffix in ("tu", "tsu"):
+            yield "ki" + prefix + suffix + "te", "切手|きって"
+            yield "Space", "=切手"
+    yield from [
+        ("kiltsute", "切手"), ("PickAny=き", "|って"), ("Pick=って", "=きって"),
+        ("ltute", "|って"), ("PickAny=っ", "|て"), ("Pick=て", "=って"),
+        ("kiltu", "|きっ"), ("BackSpace", "@kilt"), ("u", "|きっ"), ("te", "切手"),
+        ("Space", "=切手"), ("natu", "夏"), ("Space", "=夏"),
+    ]
+
+
 def check(native):
     with tempfile.TemporaryDirectory(prefix="pinkana-check-") as tmp:
         user = Path(tmp) / "Rime"
@@ -86,6 +122,7 @@ def check(native):
                 ("niqueding", "你确定"), ("Clear", ""), ("xianzaishuru", "现在输入"),
                 ("Clear", ""), ("wozhengzaixiepingyu", "我正在写评语"), ("Clear", ""),
             ]
+            cases.extend(romaji_cases())
             # Switch once and alternate languages in the same Rime session.
             cases += [
                 ("Keys={F4}", ""), ("4", ""),

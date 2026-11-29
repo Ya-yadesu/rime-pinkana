@@ -536,8 +536,45 @@ end
 for kana, roman in pairs({["し"]="shi", ["ち"]="chi", ["つ"]="tsu", ["ふ"]="fu", ["じ"]="ji",
     ["や"]="ya", ["ゆ"]="yu", ["よ"]="yo", ["わ"]="wa", ["を"]="wo", ["ん"]="n", ["ー"]="q",
     ["ふぁ"]="fa", ["ふぃ"]="fi", ["ふぇ"]="fe", ["ふぉ"]="fo", ["てぃ"]="ti", ["でぃ"]="di",
-    ["うぃ"]="wi", ["うぇ"]="we", ["うぉ"]="wo", ["しぇ"]="she", ["ちぇ"]="che", ["じぇ"]="je",
-    ["ゔ"]="vu", ["ゔぁ"]="va", ["ゔぃ"]="vi", ["ゔぇ"]="ve", ["ゔぉ"]="vo"}) do fuzzy_romaji[kana] = roman end
+    ["うぁ"]="wha", ["うぃ"]="whi", ["うぇ"]="whe", ["うぉ"]="who", ["しぇ"]="she", ["ちぇ"]="che", ["じぇ"]="je",
+    ["つぁ"]="tsa", ["つぃ"]="tsi", ["つぇ"]="tse", ["つぉ"]="tso", ["とぅ"]="tu", ["どぅ"]="du",
+    ["ぢ"]="ji", ["づ"]="zu", ["ぢぇ"]="je", ["ぢゃ"]="ja", ["ぢゅ"]="ju", ["ぢょ"]="jo",
+    ["くぁ"]="kwa", ["くぃ"]="kwi", ["くぇ"]="kwe", ["くぉ"]="kwo", ["くゎ"]="kwa",
+    ["ぐぁ"]="gwa", ["ぐぃ"]="gwi", ["ぐぇ"]="gwe", ["ぐぉ"]="gwo", ["ぐゎ"]="gwa",
+    ["すぃ"]="si", ["ずぃ"]="zi", ["ほぅ"]="hu", ["ふゃ"]="fya", ["ふゅ"]="fyu", ["ふょ"]="fyo",
+    ["てゃ"]="tya", ["てゅ"]="tyu", ["てょ"]="tyo", ["でゃ"]="dya", ["でゅ"]="dyu", ["でょ"]="dyo",
+    ["ゔゃ"]="vya", ["ゔゅ"]="vyu", ["ゔょ"]="vyo", ["ゔ"]="vu",
+    ["ゔぁ"]="va", ["ゔぃ"]="vi", ["ゔぇ"]="ve", ["ゔぉ"]="vo"}) do
+  fuzzy_romaji[kana] = roman
+end
+
+function M.dictionary_spelling(kana)
+  local chars = {}
+  for _, cp in utf8.codes(kana) do
+    if cp >= 0x30a1 and cp <= 0x30f6 then cp = cp - 0x60 end
+    chars[#chars + 1] = utf8.char(cp)
+  end
+  local output, index, sokuon = {}, 1, false
+  while index <= #chars do
+    if chars[index] == "っ" then
+      if sokuon then return nil end
+      sokuon = true; index = index + 1
+    else
+      local roman = fuzzy_romaji[chars[index] .. (chars[index + 1] or "")]
+      local length = roman and 2 or 1
+      roman = roman or fuzzy_romaji[chars[index]]
+      if not roman then return nil end
+      if sokuon then
+        if not roman:match("^[bcdfghjklmprstvwxyz]") or roman == "q" then return nil end
+        output[#output + 1] = roman:sub(1, 2) == "ch" and "t" or roman:sub(1, 1)
+        sokuon = false
+      end
+      output[#output + 1] = roman; index = index + length
+    end
+  end
+  if sokuon then return nil end
+  return table.concat(output)
+end
 
 function M.fuzzy_spelling(code, context)
   if not enabled(context) then return nil end
@@ -546,28 +583,8 @@ function M.fuzzy_spelling(code, context)
   if mapping.normal[code] then kana, pending = table.unpack(mapping.normal[code])
   elseif mapping.fixed[code] and mapping.alternatives[code] then kana = mapping.alternatives[code] end
   if pending ~= "" or kana == "" then return nil end
-  local chars = {}
-  for _, cp in utf8.codes(kana) do
-    if cp >= 0x30a1 and cp <= 0x30f6 then cp = cp - 0x60 end
-    chars[#chars + 1] = utf8.char(cp)
-  end
-  local output, index, sokuon = {}, 1, false
-  while index <= #chars do
-    if chars[index] == "っ" then sokuon = true; index = index + 1
-    else
-      local roman = fuzzy_romaji[chars[index] .. (chars[index + 1] or "")]
-      local length = roman and 2 or 1
-      roman = roman or fuzzy_romaji[chars[index]]
-      if not roman then return nil end
-      if sokuon then
-        if not roman:match("^[bcdfghjklmprstvwxyz]") or roman == "q" then return nil end
-        output[#output + 1] = roman:sub(1, 1); sokuon = false
-      end
-      output[#output + 1] = roman; index = index + length
-    end
-  end
-  if sokuon then return nil end
-  return table.concat(output), kana
+  local spelling = M.dictionary_spelling(kana)
+  if spelling then return spelling, kana end
 end
 
 function M.fixed_choices(context)

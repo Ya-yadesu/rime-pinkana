@@ -42,6 +42,22 @@ local ROMAJI = {
   a="あ",i="い",u="う",wu="う",e="え",o="お",n="ん",['-']="ー",
 }
 
+local small_kana = {
+  a="ぁ", i="ぃ", u="ぅ", e="ぇ", o="ぉ", ya="ゃ", yu="ゅ", yo="ょ",
+  yi="ぃ", ye="ぇ", wa="ゎ", ka="ゕ", ke="ゖ", tu="っ", tsu="っ",
+}
+for suffix, kana in pairs(small_kana) do
+  ROMAJI["x" .. suffix] = kana
+  ROMAJI["l" .. suffix] = kana
+end
+
+local function match_mora(code, position)
+  for length = math.min(4, #code - position + 1), 1, -1 do
+    local kana = ROMAJI[code:sub(position, position + length - 1)]
+    if kana then return kana, length end
+  end
+end
+
 local function romaji_to_hiragana(code)
   code = (code or ""):lower():gsub("q", "-"):gsub("[^a-z%-]", "")
   local output, position = {}, 1
@@ -62,17 +78,9 @@ local function romaji_to_hiragana(code)
       output[#output + 1] = "ん"
       position = position + 1
     else
-      local matched = false
-      for length = 3, 1, -1 do
-        local kana = ROMAJI[code:sub(position, position + length - 1)]
-        if kana then
-          output[#output + 1] = kana
-          position = position + length
-          matched = true
-          break
-        end
-      end
-      if not matched then position = position + 1 end
+      local kana, length = match_mora(code, position)
+      if kana then output[#output + 1] = kana end
+      position = position + (length or 1)
     end
   end
   return table.concat(output)
@@ -160,15 +168,9 @@ local function is_valid_short_japanese_prefix(code)
            (following == "" or following:match("[^aeiouy]")) then
       position = position + 1
     else
-      local matched = false
-      for length = 3, 1, -1 do
-        if ROMAJI[code:sub(position, position + length - 1)] then
-          position = position + length
-          matched = true
-          break
-        end
-      end
-      if not matched then return false end
+      local _, length = match_mora(code, position)
+      if not length then return false end
+      position = position + length
     end
   end
   return false
@@ -193,15 +195,9 @@ local function is_valid_complete_japanese_romaji(code)
            (following == "" or following:match("[^aeiouy]")) then
       position = position + 1
     else
-      local matched = false
-      for length = 3, 1, -1 do
-        if ROMAJI[code:sub(position, position + length - 1)] then
-          position = position + length
-          matched = true
-          break
-        end
-      end
-      if not matched then return false end
+      local _, length = match_mora(code, position)
+      if not length then return false end
+      position = position + length
     end
   end
   return code ~= ""
@@ -220,10 +216,8 @@ local function first_mora_length(code)
     if following == "n" then return 2 end
     if following == "" or following:match("[^aeiouy]") then return 1 end
   end
-  for length = 3, 1, -1 do
-    if ROMAJI[code:sub(1, length)] then return length end
-  end
-  return nil
+  local _, length = match_mora(code, 1)
+  return length
 end
 
 -- Return the roman-code boundary that produces exactly the requested reading
@@ -604,6 +598,7 @@ function M.pinyin_syllables_starting_with(prefix)
 end
 M.pinyin_initials = pinyin_initials
 M.pinyin_initials_auto = pinyin_initials_auto
+M.hiragana_to_katakana = hiragana_to_katakana
 M.romaji_to_hiragana = romaji_to_hiragana
 M.is_complete_japanese = is_valid_complete_japanese_romaji
 M.should_prefer_japanese = should_prefer_japanese

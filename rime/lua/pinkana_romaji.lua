@@ -1,4 +1,5 @@
 local routing = require("mozc_v2_translator")
+local input_table = require("japanese_input_table")
 local native_words = require("pinkana_mozc")
 
 -- Dictionary keys use one n per nasal. Segment ends, however, are offsets
@@ -16,7 +17,7 @@ local function normalize(raw, start)
     if ambiguous then return nasals .. "|" end
     return nasals .. string.rep("n", onset)
   end)
-  spelling = spelling:gsub("sy([auo])", "sh%1")
+  spelling = spelling:gsub("sy([auo])", "sh%1"):gsub("tu", "tsu")
   return (spelling:gsub("|", "n")), split, spelling
 end
 
@@ -77,18 +78,27 @@ end
 return function(input, env, rank)
   local ctx = env.engine.context
   local raw = ctx.input
-  if ctx:get_option("japanese_input_table_enabled")
-      or not (raw:find("nn", 1, true) or raw:find("sy[auo]")) then return false end
+  if ctx:get_option("japanese_input_table_enabled") then return false end
   local seg = ctx.composition:back()
   if not seg then return false end
   local start, finish = seg.start, seg._end
   local typed = raw:sub(start + 1, finish)
-  if not typed:match("^[a-z]+$") then return false end
+  local small = typed:find("[xl]") ~= nil
+  local has_tu = typed:find("tu", 1, true) ~= nil
+  if not (small or has_tu or typed:find("nn", 1, true) or typed:find("sy[auo]"))
+      or not typed:match("^[a-z]+$") then return false end
   local spelling, split, marked = normalize(typed, start)
   local complete = ctx.caret_pos == finish and routing.is_complete_japanese(spelling)
+  local prefix_length
+  if small and typed:match("^[xl]") and ctx.caret_pos == finish then
+    prefix_length = routing.first_mora_length(typed)
+  end
+  local has_prefix = prefix_length and prefix_length < #typed
+      and routing.is_complete_japanese(typed:sub(1, prefix_length))
+  if not complete and not has_prefix and (small or has_tu) and not next(split) then return false end
   local alternatives, literal = {}, nil
   if complete then alternatives, literal = nasal_candidates(marked) end
-  if spelling == typed and #alternatives == 0 then
+  if not small and spelling == typed and #alternatives == 0 then
     if not marked:find("|", 1, true) or routing.is_complete_pinyin(typed) then return false end
     -- An unknown word can still be typed in kana. Keep the ordinary first
     -- candidate, including any Japanese sentence or learned Chinese phrase.
@@ -104,6 +114,16 @@ return function(input, env, rank)
     return true
   end
 
+  local function emit_prefix()
+    if not has_prefix then return end
+    local keys = typed:sub(1, prefix_length)
+    local kana = routing.romaji_to_hiragana(keys)
+    for _, text in ipairs({kana, routing.hiragana_to_katakana(kana)}) do
+      local cand = Candidate("pinkana_kana", start, start + prefix_length, text, "[[RIME_LANG:JA]]")
+      cand.preedit = keys
+      yield(cand)
+    end
+  end
   local iter, state, cursor = input:iter()
   if complete then
     env.alias_memory = env.alias_memory or Memory(env.engine, Schema("japanese"))
@@ -119,15 +139,44 @@ return function(input, env, rank)
       cand.preedit = typed
       yield(cand)
     end
-    local words = lookup(spelling)
+    local words = {}
+    if not small then words = lookup(spelling) end
+    if #words == 0 and (small or has_tu) then
+      local code = input_table.dictionary_spelling(reading)
+      if code and code ~= spelling then words = lookup(code) end
+    end
+    -- A short spelling can also be a complete Chinese word (tu, xi, la).
+    -- Keep its leading full-pinyin choice while offering both kana on page one.
+    local first
+    if (small or has_tu) and routing.is_complete_pinyin(typed) then
+      first = iter(state, cursor)
+      cursor = first
+      if first and (first.type ~= "sentence" or #words == 0) and first._end == finish
+          and (first.comment or ""):find("[[RIME_LANG:ZH]]", 1, true) then
+        yield_with_boundary(first, raw, split)
+        first = nil
+        -- Leave common Chinese alternatives immediately accessible. With no
+        -- Japanese dictionary match, a long pinyin word keeps its whole page.
+        local keep = #typed > 2 and #words == 0 and utf8.len(reading) > 1 and 6 or 3
+        for _ = 2, keep do
+          cursor = iter(state, cursor)
+          if not cursor then break end
+          yield_with_boundary(cursor, raw, split)
+        end
+      end
+    end
     if #words == 0 and #alternatives == 0 then words = native_words(spelling) or {} end
-    if typed:match("^n+$") then emit(reading, reading, "pinkana_kana") end
+    if typed:match("^n+$") or ((small or has_tu) and utf8.len(reading) == 1) then
+      emit(reading, reading, "pinkana_kana")
+    end
     emit(words[1], reading, "pinkana_romaji")
     for _, group in ipairs(alternatives) do
       emit(group[1], group.reading, "pinkana_romaji")
       emit(group.reading, group.reading, "pinkana_kana")
     end
     emit(reading, reading, "pinkana_kana")
+    if (small or has_tu) and literal then emit(literal, literal, "pinkana_kana") end
+    if small or has_tu then emit(routing.hiragana_to_katakana(reading), reading, "pinkana_kana") end
     -- A short shu is exact as typed. Offer one attested long-vowel alternative
     -- alongside it, without changing the literal reading or consuming another key.
     if spelling:sub(-3) == "shu" and ctx:get_option("japanese_fuzzy_long_u") then
@@ -136,6 +185,7 @@ return function(input, env, rank)
     for i = 2, math.min(4, #words) do emit(words[i], reading, "pinkana_romaji") end
     -- Keep mixed-language candidates within reach, including Chinese nn abbreviations.
     -- Remaining dictionary alternatives follow the original stream's first page.
+    if first then yield_with_boundary(first, raw, split) end
     for _ = 1, 6 do
       cursor = iter(state, cursor)
       if not cursor then break end
@@ -145,6 +195,12 @@ return function(input, env, rank)
       for i = 2, #group do emit(group[i], group.reading, "pinkana_romaji") end
     end
     for i = 5, #words do emit(words[i], reading, "pinkana_romaji") end
+    emit_prefix()
+    if not cursor then return true end
+  elseif has_prefix then
+    cursor = iter(state, cursor)
+    if cursor then yield_with_boundary(cursor, raw, split) end
+    emit_prefix()
     if not cursor then return true end
   end
   for cand in iter, state, cursor do yield_with_boundary(cand, raw, split) end
