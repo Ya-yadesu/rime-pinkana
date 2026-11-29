@@ -7,4 +7,6 @@ patch:
   'punctuator/half_shape/`': { commit: '·' }
   'punctuator/full_shape/`': { commit: '·' }
   "menu/page_size": 6
+  # Replace the shared segment-wide simplifier at its original position.
+  "engine/filters/@9": lua_filter@*pinkana_traditionalize
   "engine/filters/@before last": lua_filter@*pinkana_rank

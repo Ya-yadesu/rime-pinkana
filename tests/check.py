@@ -86,6 +86,20 @@ def check(native):
                 ("niqueding", "你确定"), ("Clear", ""), ("xianzaishuru", "现在输入"),
                 ("Clear", ""), ("wozhengzaixiepingyu", "我正在写评语"), ("Clear", ""),
             ]
+            # Switch once and alternate languages in the same Rime session.
+            cases += [
+                ("Keys={F4}", ""), ("4", ""),
+                ("xuesheng", "學生"), ("Space", "=學生"),
+                ("gakusei", "学生"), ("Space", "=学生"),
+                ("kokusai", "国際|国債"), ("Space", "=国際"),
+                ("guoji", "國際"), ("Space", "=國際"),
+                ("toufa", "頭髮"), ("Space", "=頭髮"),
+                ("facai", "發財"), ("Space", "=發財"),
+                ("chufa", "出發"), ("Space", "=出發"),
+                ("fa", "|發,髮"), ("Pick=髮", "=髮"),
+                ("Keys={F4}", ""), ("4", ""),
+                ("guojia", "国家"), ("Space", "=国家"),
+            ]
             if native:
                 cases += [
                     ("honwoyondeimasu", "本を読んでいます"), ("Clear", ""),
